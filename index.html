@@ -85,6 +85,16 @@ textarea{width:100%;height:160px;font:12px monospace;background:var(--sf);color:
 <div class="row"><button class="s" id="bprev" type="button">Anterior</button><button class="p" id="bnext" type="button">Próxima</button></div>
 </section>
 <section id="v2" hidden>
+<div class="row" style="margin-bottom:8px"><button class="p" id="bsend" type="button">Enviar para a nuvem</button></div>
+<p class="mut" id="cst" style="margin-top:0"></p>
+<details style="margin-bottom:14px"><summary class="mut" style="cursor:pointer">Configurar envio (Google Planilhas)</summary>
+<fieldset style="margin-top:8px"><legend>Conexão</legend>
+<label for="curl" class="mut">Endereço do servidor (termina em /exec)</label>
+<input type="text" id="curl" autocomplete="off" style="margin-bottom:10px">
+<label for="cchave" class="mut">Chave</label>
+<input type="text" id="cchave" autocomplete="off" style="margin-bottom:10px">
+<div class="row" style="margin-bottom:8px"><button class="s" id="bcfg" type="button">Salvar e testar</button></div>
+</fieldset></details>
 <div id="list"></div>
 <div class="row" style="margin-bottom:10px"><button class="p" id="bzip" type="button">Baixar ZIP (CSV + fotos)</button><button class="s" id="bcsv" type="button">Copiar CSV</button></div>
 <textarea id="csv" readonly hidden aria-label="CSV dos cadastros"></textarea>
@@ -166,14 +176,14 @@ else if(q.t==="s")b=yn(k);
 else b=q.op.map((x,i)=>`<div class="gi"><span>${x}</span>${yn(key(q,i))}</div>`).join("");
 return `<fieldset><legend>${q.n}. ${q.l}</legend>${b}</fieldset>`}
 $("steps").innerHTML=S.map((s,i)=>`<div class="step" id="s${i+1}" hidden>${s[2]?`<p class="mut">${s[2]}</p>`:""}${s[1].map(qh).join("")}</div>`).join("");
-const NS=S.length+1,TT=["Identificação",...S.map(s=>s[0])];let cur=0,confirmed=false,foto=null,gps=null,db=null,mem=[],editId=null;
+const NS=S.length+1,TT=["Identificação",...S.map(s=>s[0])];let cur=0,confirmed=false,foto=null,gps=null,db=null,mem=[],editId=null,sending=false;
 function show(i){cur=i;for(let j=0;j<NS;j++)$("s"+j).hidden=j!==i;$("stl").textContent=`Etapa ${i+1} de ${NS}`;$("sth").textContent=TT[i];$("bar").style.width=(i+1)/NS*100+"%";
 $("bprev").hidden=i===0;$("bnext").textContent=i===NS-1?(editId?"Salvar alterações":"Salvar cadastro"):"Próxima";window.scrollTo(0,0)}
 function val(k){const e=[...document.getElementsByName(k)];if(!e.length)return"";if(e[0].type==="radio")return(e.find(x=>x.checked)||{}).value||"";if(e[0].type==="checkbox")return e.filter(x=>x.checked).map(x=>x.value).join("|");return e[0].value.trim()}
 const today=()=>new Date().toLocaleDateString("sv");
 function open(){return new Promise(r=>{try{const q=indexedDB.open("cadastro",1);q.onupgradeneeded=()=>q.result.createObjectStore("rec",{keyPath:"id"});q.onsuccess=()=>{db=q.result;r()};q.onerror=()=>r()}catch(e){r()}})}
 const tx=m=>db.transaction("rec",m).objectStore("rec");
-const put=x=>new Promise(r=>{if(!db){mem.push(x);return r()}const q=tx("readwrite").put(x);q.onsuccess=q.onerror=()=>r()});
+const put=x=>new Promise(r=>{if(!db){mem=mem.filter(y=>y.id!==x.id);mem.push(x);return r()}const q=tx("readwrite").put(x);q.onsuccess=q.onerror=()=>r()});
 const all=()=>new Promise(r=>{if(!db)return r(mem.slice());const q=tx("readonly").getAll();q.onsuccess=()=>r(q.result);q.onerror=()=>r([])});
 const del=id=>new Promise(r=>{if(!db){mem=mem.filter(x=>x.id!==id);return r()}const q=tx("readwrite").delete(id);q.onsuccess=q.onerror=()=>r()});
 function tab(n){$("v1").hidden=n!==1;$("v2").hidden=n!==2;$("t1").setAttribute("aria-selected",n===1);$("t2").setAttribute("aria-selected",n===2);if(n===2)render()}
@@ -196,11 +206,11 @@ if(miss.length&&!confirmed){confirmed=true;return $("err").textContent=`${miss.l
 const old=editId?(await all()).find(x=>x.id===editId):null;
 await put({id:editId||Date.now(),data:old?old.data:new Date().toISOString(),nome,end:$("end").value.trim(),gps,foto,v});
 $("f").reset();document.getElementsByName("q01")[0].value=today();foto=null;gps=null;confirmed=false;editId=null;$("prev").hidden=true;$("fst").textContent="Nenhuma foto";$("gst").textContent="Não registrada";$("foto").value="";
-await count();show(0);$("err").textContent="Cadastro salvo."};
+await count();show(0);$("err").textContent="Cadastro salvo.";sendAll(true)};
 async function count(){$("cnt").textContent=(await all()).length}
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 async function render(){const l=(await all()).sort((a,b)=>b.id-a.id);
-$("list").innerHTML=l.length?l.map(r=>{const v=r.v||{},n=Qs.filter(q=>done(v,q)).length;return `<div class="card"><img src="${r.foto}" alt="Fachada"><div><h3>${esc(r.nome)}</h3><div class="mut">${esc(r.end||"Sem endereço")}</div><dl>${n} de ${Qs.length} perguntas respondidas<br>${new Date(r.data).toLocaleString("pt-BR")}${r.gps?`<br>${r.gps.lat}, ${r.gps.lon}`:""}</dl><div class="row" style="margin-top:8px"><button class="s" data-e="${r.id}" type="button" style="padding:6px 10px;font-size:14px">Editar</button><button class="s" data-d="${r.id}" type="button" style="padding:6px 10px;font-size:14px">Excluir</button></div></div></div>`}).join(""):'<p class="mut">Nenhum cadastro ainda. Use a aba Novo cadastro para começar.</p>';
+$("list").innerHTML=l.length?l.map(r=>{const v=r.v||{},n=Qs.filter(q=>done(v,q)).length;return `<div class="card"><img src="${r.foto}" alt="Fachada"><div><h3>${esc(r.nome)}</h3><div class="mut">${esc(r.end||"Sem endereço")}</div><dl>${n} de ${Qs.length} perguntas respondidas · ${r.sync?"enviado":"pendente de envio"}<br>${new Date(r.data).toLocaleString("pt-BR")}${r.gps?`<br>${r.gps.lat}, ${r.gps.lon}`:""}</dl><div class="row" style="margin-top:8px"><button class="s" data-e="${r.id}" type="button" style="padding:6px 10px;font-size:14px">Editar</button><button class="s" data-d="${r.id}" type="button" style="padding:6px 10px;font-size:14px">Excluir</button></div></div></div>`}).join(""):'<p class="mut">Nenhum cadastro ainda. Use a aba Novo cadastro para começar.</p>';
 $("list").querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>edit(+b.dataset.e));
 $("list").querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{if(b.dataset.c){await del(+b.dataset.d);await count();render()}else{b.dataset.c=1;b.textContent="Confirmar exclusão"}})}
 $("bcsv").onclick=async()=>{const l=await all(),q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
@@ -214,10 +224,24 @@ tab(1);show(0);$("err").textContent="Editando o cadastro de "+r.nome+". Para tro
 const fname=r=>`${r.id}_${(r.nome||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\w]+/g,"_")}.jpg`;
 const csvText=l=>{const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;return[["id","registro","proprietario","endereco","lat","lon","foto",...FK].join(";"),...l.map(r=>[r.id,r.data,r.nome,r.end,r.gps?.lat,r.gps?.lon,"fotos/"+fname(r),...FK.map(k=>(r.v||{})[k])].map(q).join(";"))].join("\n")};
 $("bzip").onclick=async()=>{const l=await all(),M=$("csvmsg");if(!l.length){M.textContent="Nenhum cadastro para exportar.";return}
-let dl=null;try{dl=window.claude?await claude.use("downloads"):null}catch(e){}
-if(!dl||!window.JSZip){M.textContent="Download indisponível neste aparelho. Use Copiar CSV.";return}
+if(!window.JSZip){M.textContent="Biblioteca de ZIP não carregou (sem internet?). Use Copiar CSV.";return}
 M.textContent="Gerando ZIP…";try{const z=new JSZip(),f=z.folder("fotos");z.file("cadastros.csv","\ufeff"+csvText(l));l.forEach(r=>{if(r.foto)f.file(fname(r),r.foto.split(",")[1],{base64:true})});
-const b=await z.generateAsync({type:"blob"});await dl.save({filename:`cadastros_${today()}.zip`,data:b});M.textContent="ZIP salvo."}catch(e){M.textContent=e&&e.code==="declined"?"Download cancelado.":"Não foi possível baixar o ZIP: "+((e&&(e.message||e.code))||"erro")}};
+const b=await z.generateAsync({type:"blob"});const u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download=`cadastros_${today()}.zip`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);M.textContent="ZIP gerado. Confira a pasta de downloads."}catch(e){M.textContent=e&&e.code==="declined"?"Download cancelado.":"Não foi possível baixar o ZIP: "+((e&&(e.message||e.code))||"erro")}};
+const cfg=()=>{try{return JSON.parse(localStorage.getItem("cadcfg")||"{}")}catch(e){return{}}};
+{const c=cfg();$("curl").value=c.url||"";$("cchave").value=c.chave||""}
+async function post(r){const c=cfg();const res=await fetch(c.url,{method:"POST",body:JSON.stringify({chave:c.chave,id:r.id,registro:r.data,proprietario:r.nome,endereco:r.end,lat:r.gps?.lat??"",lon:r.gps?.lon??"",foto:r.foto,fotoNome:fname(r),fk:FK,v:r.v||{}})});
+const j=await res.json();if(!j.ok)throw new Error(j.erro==="chave"?"chave incorreta":(j.erro||"falha no servidor"))}
+async function sendAll(quiet){const c=cfg(),S=$("cst");
+if(!c.url||!c.chave){if(!quiet)S.textContent="Configure o endereço e a chave em “Configurar envio”.";return}
+if(sending)return;sending=true;const l=(await all()).filter(r=>!r.sync);
+if(!l.length){if(!quiet)S.textContent="Tudo já foi enviado.";sending=false;return}
+let ok=0;for(const r of l){S.textContent=`Enviando ${ok+1} de ${l.length}…`;
+try{await post(r);r.sync=Date.now();await put(r);ok++}catch(e){S.textContent=`Falha em ${r.nome}: ${e.message||"sem conexão"}. ${ok} enviado(s). Tente de novo com sinal.`;sending=false;render();return}}
+S.textContent=`${ok} cadastro(s) enviado(s).`;sending=false;render()}
+$("bsend").onclick=()=>sendAll(false);
+$("bcfg").onclick=async()=>{const u=$("curl").value.trim(),k=$("cchave").value.trim();
+try{localStorage.setItem("cadcfg",JSON.stringify({url:u,chave:k}))}catch(e){}
+try{const t=await(await fetch(u)).text();$("cst").textContent=t.includes("ativo")?"Conexão ok. Configuração salva.":"O endereço respondeu, mas não parece o servidor do levantamento."}catch(e){$("cst").textContent="Não consegui acessar o endereço. Confira se termina em /exec e se o acesso é para “Qualquer pessoa”."}};
 document.getElementsByName("q01")[0].value=today();show(0);open().then(count);
 </script>
 </body>
