@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Levantamento Cadastral</title>
+<meta name="claude:search" content="Aplicativo de campo para levantamento cadastral de imóveis com o Formulário de Apoio de 85 perguntas (lote, edificação, instalações, residentes, educação, socioeconomia, saúde, programas sociais e dimensões). Registra proprietário, foto da fachada e coordenadas, salva no aparelho e gera CSV. Visual sóbrio em verde, pensado para celular.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&display=swap">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#eef2f1;--sf:#fff;--ink:#16252b;--mut:#5a6b72;--ln:#cfd9d7;--ac:#1f6f5c;--ac-ink:#fff;--sel:#dff0ea;--warn:#a4401c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#101a1d;--sf:#18262a;--ink:#e6efed;--mut:#93a6ab;--ln:#2c3f44;--ac:#4cb89c;--ac-ink:#08201a;--sel:#1d3a34;--warn:#f08a5d}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#101a1d;--sf:#18262a;--ink:#e6efed;--mut:#93a6ab;--ln:#2c3f44;--ac:#4cb89c;--ac-ink:#08201a;--sel:#1d3a34;--warn:#f08a5d}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--ac);z-index:10}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--ac);color:var(--ac-ink);padding:12px 16px 0}
+header h1{margin:0;font-size:18px;font-weight:700}
+nav{display:flex;gap:4px;margin-top:8px}
+nav button{flex:1;background:none;border:0;color:inherit;font:600 15px "Public Sans",system-ui,sans-serif;padding:10px 0;opacity:.7;border-bottom:3px solid transparent;cursor:pointer}
+nav button[aria-selected=true]{opacity:1;border-color:currentColor}
+main{max-width:640px;margin:0 auto;padding:16px}
+fieldset{border:1px solid var(--ln);background:var(--sf);border-radius:8px;margin:0 0 14px;padding:12px 14px 8px;min-width:0}
+legend{font-weight:700;padding:0 6px}
+label.opt{display:flex;gap:10px;align-items:center;padding:10px;margin:0 0 6px;border:1px solid var(--ln);border-radius:6px;cursor:pointer}
+label.opt:has(input:checked){background:var(--sel);border-color:var(--ac)}
+input[type=radio],input[type=checkbox]{accent-color:var(--ac);width:18px;height:18px;flex:none}
+input[type=text],input[type=number],input[type=date]{width:100%;font:inherit;padding:12px;border:1px solid var(--ln);border-radius:6px;background:var(--bg);color:var(--ink)}
+input.num{width:130px}
+.yn{display:flex;gap:6px}.yn label.opt{margin:0;padding:8px 14px}
+.gi{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+button.p,button.s{font:600 16px "Public Sans",system-ui,sans-serif;border-radius:6px;padding:13px 16px;cursor:pointer;border:1px solid var(--ac)}
+button.p{background:var(--ac);color:var(--ac-ink);flex:1}
+button.s{background:none;color:var(--ac)}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+#prev{display:block;max-width:100%;max-height:220px;border-radius:6px;margin-top:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mut{color:var(--mut);font-size:14px}
+.err{color:var(--warn);font-weight:600;min-height:1.4em;margin:0 0 8px}
+.pg{height:6px;background:var(--ln);border-radius:3px;margin:4px 0 6px}.pg i{display:block;height:100%;background:var(--ac);border-radius:3px;width:0}
+h2{font-size:20px;margin:6px 0 10px}
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:8px;padding:12px;margin-bottom:12px;display:flex;gap:12px}
+.card img{width:96px;height:96px;object-fit:cover;border-radius:6px;flex:none;background:var(--ln)}
+.card h3{margin:0 0 2px;font-size:16px}
+.card dl{margin:6px 0 0;font-size:13px;color:var(--mut)}
+textarea{width:100%;height:160px;font:12px monospace;background:var(--sf);color:var(--ink);border:1px solid var(--ln);border-radius:6px;padding:8px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+<h1>Levantamento cadastral</h1>
+<nav role="tablist"><button role="tab" id="t1" aria-selected="true">Novo cadastro</button><button role="tab" id="t2" aria-selected="false">Cadastros (<span id="cnt">0</span>)</button></nav>
+</header>
+<main>
+<section id="v1">
+<div class="pg"><i id="bar"></i></div>
+<div class="mut" id="stl"></div>
+<h2 id="sth"></h2>
+<form id="f" onsubmit="return false">
+<div class="step" id="s0">
+<fieldset><legend>Proprietário e imóvel</legend>
+<label for="nome" class="mut">Nome do proprietário</label>
+<input type="text" id="nome" autocomplete="off" style="margin-bottom:10px">
+<label for="end" class="mut">Endereço ou inscrição do imóvel (opcional)</label>
+<input type="text" id="end" autocomplete="off" style="margin-bottom:10px">
+</fieldset>
+<fieldset><legend>1. Data do levantamento (hoje)</legend><input type="date" name="q01" style="margin-bottom:10px"></fieldset>
+<fieldset><legend>26. Identificador da dupla de cadastradores</legend><input type="text" name="q26" autocomplete="off" style="margin-bottom:10px"></fieldset>
+<fieldset><legend>Fachada do imóvel</legend>
+<input type="file" id="foto" accept="image/*" capture="environment" hidden>
+<div class="row"><button class="s" id="bfoto" type="button">Fotografar fachada</button><span class="mut" id="fst">Nenhuma foto</span></div>
+<img id="prev" alt="Foto da fachada" hidden>
+<div style="height:10px"></div>
+</fieldset>
+<fieldset><legend>Localização</legend>
+<div class="row"><button class="s" id="bgps" type="button">Registrar coordenadas</button><span class="mut" id="gst">Não registrada</span></div>
+<div style="height:10px"></div>
+</fieldset>
+</div>
+<div id="steps"></div>
+</form>
+<p class="err" id="err" role="alert"></p>
+<div class="row"><button class="s" id="bprev" type="button">Anterior</button><button class="p" id="bnext" type="button">Próxima</button></div>
+</section>
+<section id="v2" hidden>
+<div id="list"></div>
+<div class="row" style="margin-bottom:10px"><button class="p" id="bzip" type="button">Baixar ZIP (CSV + fotos)</button><button class="s" id="bcsv" type="button">Copiar CSV</button></div>
+<textarea id="csv" readonly hidden aria-label="CSV dos cadastros"></textarea>
+<p class="mut" id="csvmsg"></p>
+</section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const o=(n,l,op,s=0)=>({n,t:"o",l,op,s}),m=(n,l,op)=>({n,t:"m",l,op,s:0}),nu=(n,l,u="",st="1")=>({n,t:"n",l,u,st}),sn=(n,l)=>({n,t:"s",l}),g=(n,l,op)=>({n,t:"g",l,op});
+const TINTA=["ausente","cal","látex","acrílica","texturizada","outras"];
+const DOE=["deficiência física","dist. de linguagem","deficiência visual","deficiência auditiva","deficiência mental","doença mental","depressão","mal de parkinson","problemas do coração (cardiopatias)","pressão alta (hipertensão)","tuberculose","hanseníase","AIDS","diabetes"];
+const S=[
+["Lote",[
+m(2,"Quais equipamentos públicos existem próximo ao lote?",["segurança","educação","saúde","cultura","lazer"]),
+o(3,"Qual a situação (ocupação) do lote?",["não edificado","ruínas","paralisada","andamento","construído"]),
+o(4,"Qual a localização (posição) do lote na quadra?",["esquina","meio da face","mais faces"]),
+o(5,"Como é o limite de testada do lote?",["aberto","grade","cerca simples","alambrado","tapume","muros/placas"]),
+o(6,"Qual a forma do lote?",["regular","irregular","alongada"]),
+o(7,"Qual é a topografia do lote?",["plana","aclive","aclive acentuado","declive","declive acentuado","irregular"]),
+o(8,"Qual a localização na região?",["centro principal","centralidade periférica","bairro"]),
+o(9,"Qual a localização de zoneamento do lote?",["ZEIS (Zona Especial de Interesse Social)","residencial","comercial","industrial","outros"],1)]],
+["Edificação",[
+o(10,"Qual o tipo de estrutura da edificação?",["convencional de CA","aço","madeira","alvenaria","outras"]),
+o(11,"Qual a caracterização da edificação?",["residencial","comercial","industrial","equipamentos","uso misto"]),
+nu(12,"Qual o número de quartos da edificação?"),
+o(13,"Qual a posição da edificação?",["única","conjugada","geminada","superposta"]),
+o(14,"Qual o tipo de vedação vertical da edificação?",["alvenaria de blocos de concreto","outras alvenarias","madeira","gesso acartonado"]),
+nu(15,"Qual o número de banheiros da edificação?"),
+o(16,"Qual o estado de conservação da edificação?",["ruim","regular","bom","ótimo"]),
+o(17,"Qual o tipo de vedação horizontal (cobertura, laje)?",["ausente","estuque","lambri madeira","forro PVC ou equivalente","laje","laje e forro"]),
+o(18,"Qual o tipo de revestimento interno?",["ausente","chapisco","reboco","massa corrida","cerâmico"]),
+o(19,"Quantos pavimentos tem a edificação?",["um","dois","três","quatro","mais que quatro"],1),
+o(20,"Qual o tipo de cobertura da edificação?",["ausente","zinco","amianto","cerâmica","aço","especial"]),
+o(21,"Qual o tipo de pintura interna?",TINTA),
+o(22,"Qual o tipo de esquadrias da edificação?",["madeira rústica","aço pintado","aço galvanizado","alumínio","madeira de primeira","outras"]),
+o(23,"Qual o tipo de piso da edificação?",["contrapiso","concreto","todo em cerâmico","cerâmico e madeira","carpete ou equivalente","vinílico ou equivalente"]),
+o(24,"Qual o tipo de pintura externa?",TINTA),
+nu(25,"Qual a idade da edificação?","anos")]],
+["Instalações prediais",[g(27,"Quais instalações prediais estão disponíveis?",["água fria","água quente","esgotamento","águas pluviais","elétrica","telefonia","dados","passeio"])]],
+["Residentes",[
+nu(28,"Quantos homens moram no imóvel?"),nu(29,"Quantas mulheres moram no imóvel?"),
+nu(30,"Quantas crianças até 1 ano de idade moram no imóvel?"),nu(31,"Quantas crianças entre 1 e 3 anos moram no imóvel?"),
+nu(32,"Quantas crianças entre 4 e 6 anos moram no imóvel?"),nu(33,"Quantas crianças entre 7 e 9 anos moram no imóvel?"),
+nu(34,"Quantos adolescentes entre 10 e 15 anos moram no imóvel?"),nu(35,"Quantos jovens entre 16 e 21 anos moram no imóvel?"),
+nu(36,"Quantos adultos entre 22 e 45 anos moram no imóvel?"),nu(37,"Quantos adultos entre 46 e 60 anos moram no imóvel?"),
+nu(38,"Quantos idosos com mais de 60 anos moram no imóvel?")]],
+["Educação",[
+nu(39,"Quantas pessoas analfabetas têm no imóvel?"),nu(40,"Quantas crianças no ensino fundamental público?"),
+nu(41,"Quantas crianças no ensino fundamental particular?"),nu(42,"Quantos jovens no ensino médio público?"),
+nu(43,"Quantos jovens no ensino médio particular?"),nu(44,"Quantos jovens no ensino superior público?"),
+nu(45,"Quantos jovens no ensino superior particular?"),nu(46,"Quantas crianças estão na creche?")]],
+["Socioeconômico",[
+nu(47,"Quantos empregados da indústria moram no imóvel?"),nu(48,"Quantos empregados do comércio moram no imóvel?"),
+nu(49,"Quantos empregados rurais moram no imóvel?"),nu(50,"Quantos empregados do serviço moram no imóvel?"),
+nu(51,"Quantos empregados do público moram no imóvel?"),nu(52,"Quantos empregados informais moram no imóvel?"),
+nu(53,"Quantos aposentados moram no imóvel?"),nu(54,"Quantos pensionistas moram no imóvel?"),
+nu(55,"Quantos desempregados moram no imóvel?"),nu(56,"Qual a renda mensal da família?","salários mínimos","any"),
+nu(57,"Quantos veículos com placa local têm no imóvel?"),nu(58,"Quantos veículos com placa de outro município têm no imóvel?")]],
+["Saúde",DOE.map((d,i)=>nu(59+i,`Quantas pessoas no imóvel com ${d}? (0 se nenhuma)`)),"Dados de saúde são sensíveis (LGPD). Pergunte só com o consentimento do morador."],
+["Saúde e lazer",[
+sn(73,"Alguém com mais de 18 anos na residência é hipertenso (pressão alta)?"),sn(74,"Alguém com mais de 18 anos na residência é diabético?"),
+sn(75,"Alguém com mais de 18 anos na residência pratica algum esporte ou caminhada?"),sn(76,"Alguém com mais de 18 anos na residência vai trabalhar andando ou de bicicleta?"),
+sn(77,"Alguém com mais de 18 anos precisou faltar no trabalho por doença nos últimos 12 meses?"),sn(78,"Você considera seu bairro violento?"),
+sn(79,"Você considera seu bairro sem estrutura para praticar atividades físicas?")]],
+["Programas sociais",[g(80,"Os residentes são atendidos por algum programa social?",["Bolsa Família","Renda Cidadã","Ação Jovem"])]],
+["Dimensões da edificação",[
+nu(81,"Qual a área do terreno?","m²","any"),nu(82,"Qual a área construída da edificação principal?","m²","any"),
+nu(83,"Qual a área construída de dependência da edificação?","m²","any"),nu(84,"Qual a metragem da testada?","m","any"),nu(85,"Qual a metragem da profundidade?","m","any")]]
+];
+const $=id=>document.getElementById(id),pad=n=>String(n).padStart(2,"0");
+const key=(q,i)=>"q"+pad(q.n)+(i==null?"":"_"+(i+1)),keys=q=>q.t==="g"?q.op.map((_,i)=>key(q,i)):[key(q)];
+const Qs=S.flatMap(s=>s[1]),FK=["q01","q26",...Qs.flatMap(keys)].sort();
+const yn=k=>`<span class="yn"><label class="opt"><input type="radio" name="${k}" value="SIM">Sim</label><label class="opt"><input type="radio" name="${k}" value="NÃO">Não</label></span>`;
+function qh(q){const k=key(q);let b="";
+if(q.t==="o")b=q.op.map((x,i)=>`<label class="opt"><input type="radio" name="${k}" value="${q.s+i}">${q.s+i} – ${x}</label>`).join("");
+else if(q.t==="m")b=q.op.map((x,i)=>`<label class="opt"><input type="checkbox" name="${k}" value="${i}">${i} – ${x}</label>`).join("");
+else if(q.t==="n")b=`<div class="row" style="margin-bottom:6px"><input type="number" class="num" name="${k}" min="0" step="${q.st==="1"?1:"any"}" inputmode="${q.st==="1"?"numeric":"decimal"}"><span class="mut">${q.u}</span></div>`;
+else if(q.t==="s")b=yn(k);
+else b=q.op.map((x,i)=>`<div class="gi"><span>${x}</span>${yn(key(q,i))}</div>`).join("");
+return `<fieldset><legend>${q.n}. ${q.l}</legend>${b}</fieldset>`}
+$("steps").innerHTML=S.map((s,i)=>`<div class="step" id="s${i+1}" hidden>${s[2]?`<p class="mut">${s[2]}</p>`:""}${s[1].map(qh).join("")}</div>`).join("");
+const NS=S.length+1,TT=["Identificação",...S.map(s=>s[0])];let cur=0,confirmed=false,foto=null,gps=null,db=null,mem=[],editId=null;
+function show(i){cur=i;for(let j=0;j<NS;j++)$("s"+j).hidden=j!==i;$("stl").textContent=`Etapa ${i+1} de ${NS}`;$("sth").textContent=TT[i];$("bar").style.width=(i+1)/NS*100+"%";
+$("bprev").hidden=i===0;$("bnext").textContent=i===NS-1?(editId?"Salvar alterações":"Salvar cadastro"):"Próxima";window.scrollTo(0,0)}
+function val(k){const e=[...document.getElementsByName(k)];if(!e.length)return"";if(e[0].type==="radio")return(e.find(x=>x.checked)||{}).value||"";if(e[0].type==="checkbox")return e.filter(x=>x.checked).map(x=>x.value).join("|");return e[0].value.trim()}
+const today=()=>new Date().toLocaleDateString("sv");
+function open(){return new Promise(r=>{try{const q=indexedDB.open("cadastro",1);q.onupgradeneeded=()=>q.result.createObjectStore("rec",{keyPath:"id"});q.onsuccess=()=>{db=q.result;r()};q.onerror=()=>r()}catch(e){r()}})}
+const tx=m=>db.transaction("rec",m).objectStore("rec");
+const put=x=>new Promise(r=>{if(!db){mem.push(x);return r()}const q=tx("readwrite").put(x);q.onsuccess=q.onerror=()=>r()});
+const all=()=>new Promise(r=>{if(!db)return r(mem.slice());const q=tx("readonly").getAll();q.onsuccess=()=>r(q.result);q.onerror=()=>r([])});
+const del=id=>new Promise(r=>{if(!db){mem=mem.filter(x=>x.id!==id);return r()}const q=tx("readwrite").delete(id);q.onsuccess=q.onerror=()=>r()});
+function tab(n){$("v1").hidden=n!==1;$("v2").hidden=n!==2;$("t1").setAttribute("aria-selected",n===1);$("t2").setAttribute("aria-selected",n===2);if(n===2)render()}
+$("t1").onclick=()=>tab(1);$("t2").onclick=()=>tab(2);
+$("bprev").onclick=()=>show(cur-1);
+$("f").oninput=()=>{confirmed=false};
+$("bfoto").onclick=()=>$("foto").click();
+$("foto").onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image(),u=URL.createObjectURL(f);
+img.onload=()=>{const s=Math.min(1,960/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=img.width*s;c.height=img.height*s;c.getContext("2d").drawImage(img,0,0,c.width,c.height);foto=c.toDataURL("image/jpeg",.7);$("prev").src=foto;$("prev").hidden=false;$("fst").textContent="Foto anexada";URL.revokeObjectURL(u)};
+img.onerror=()=>{$("fst").textContent="Não foi possível ler a imagem"};img.src=u};
+$("bgps").onclick=()=>{$("gst").textContent="Buscando…";try{navigator.geolocation.getCurrentPosition(p=>{gps={lat:+p.coords.latitude.toFixed(6),lon:+p.coords.longitude.toFixed(6),prec:Math.round(p.coords.accuracy)};$("gst").textContent=`${gps.lat}, ${gps.lon} (±${gps.prec} m)`},()=>{$("gst").textContent="Sem permissão ou sinal. Tente de novo."},{enableHighAccuracy:true,timeout:15000})}catch(e){$("gst").textContent="GPS indisponível"}};
+const done=(v,q)=>keys(q).every(k=>v[k]!==undefined&&v[k]!=="");
+$("bnext").onclick=async()=>{
+if(cur<NS-1){$("err").textContent="";return show(cur+1)}
+const nome=$("nome").value.trim(),v={};FK.forEach(k=>v[k]=val(k));
+const need=[!nome&&"nome do proprietário",!v.q01&&"data (1)",!v.q26&&"dupla de cadastradores (26)",!foto&&"foto da fachada"].filter(Boolean);
+if(need.length){show(0);return $("err").textContent="Falta: "+need.join(", ")+"."}
+const miss=Qs.filter(q=>!done(v,q));
+if(miss.length&&!confirmed){confirmed=true;return $("err").textContent=`${miss.length} perguntas sem resposta (${miss.slice(0,12).map(q=>q.n).join(", ")}${miss.length>12?"…":""}). Toque em Salvar de novo para salvar assim mesmo.`}
+const old=editId?(await all()).find(x=>x.id===editId):null;
+await put({id:editId||Date.now(),data:old?old.data:new Date().toISOString(),nome,end:$("end").value.trim(),gps,foto,v});
+$("f").reset();document.getElementsByName("q01")[0].value=today();foto=null;gps=null;confirmed=false;editId=null;$("prev").hidden=true;$("fst").textContent="Nenhuma foto";$("gst").textContent="Não registrada";$("foto").value="";
+await count();show(0);$("err").textContent="Cadastro salvo."};
+async function count(){$("cnt").textContent=(await all()).length}
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+async function render(){const l=(await all()).sort((a,b)=>b.id-a.id);
+$("list").innerHTML=l.length?l.map(r=>{const v=r.v||{},n=Qs.filter(q=>done(v,q)).length;return `<div class="card"><img src="${r.foto}" alt="Fachada"><div><h3>${esc(r.nome)}</h3><div class="mut">${esc(r.end||"Sem endereço")}</div><dl>${n} de ${Qs.length} perguntas respondidas<br>${new Date(r.data).toLocaleString("pt-BR")}${r.gps?`<br>${r.gps.lat}, ${r.gps.lon}`:""}</dl><div class="row" style="margin-top:8px"><button class="s" data-e="${r.id}" type="button" style="padding:6px 10px;font-size:14px">Editar</button><button class="s" data-d="${r.id}" type="button" style="padding:6px 10px;font-size:14px">Excluir</button></div></div></div>`}).join(""):'<p class="mut">Nenhum cadastro ainda. Use a aba Novo cadastro para começar.</p>';
+$("list").querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>edit(+b.dataset.e));
+$("list").querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{if(b.dataset.c){await del(+b.dataset.d);await count();render()}else{b.dataset.c=1;b.textContent="Confirmar exclusão"}})}
+$("bcsv").onclick=async()=>{const l=await all(),q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
+const t=[["id","registro","proprietario","endereco","lat","lon",...FK].join(";"),...l.map(r=>[r.id,r.data,r.nome,r.end,r.gps?.lat,r.gps?.lon,...FK.map(k=>(r.v||{})[k])].map(q).join(";"))].join("\n");
+const a=$("csv");a.value=t;a.hidden=false;a.select();let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(e){}
+$("csvmsg").textContent=ok?"CSV copiado. Cole em uma planilha.":"Selecione o texto acima, copie e cole em uma planilha."};
+function setv(k,val){const e=[...document.getElementsByName(k)];if(!e.length)return;if(e[0].type==="radio")e.forEach(x=>x.checked=x.value===val);else if(e[0].type==="checkbox"){const z=(val||"").split("|");e.forEach(x=>x.checked=z.includes(x.value))}else e[0].value=val??""}
+async function edit(id){const r=(await all()).find(x=>x.id===id);if(!r)return;editId=id;confirmed=false;$("nome").value=r.nome||"";$("end").value=r.end||"";FK.forEach(k=>setv(k,(r.v||{})[k]));
+foto=r.foto;$("prev").src=foto;$("prev").hidden=false;$("fst").textContent="Foto anexada";gps=r.gps||null;$("gst").textContent=gps?`${gps.lat}, ${gps.lon} (±${gps.prec} m)`:"Não registrada";
+tab(1);show(0);$("err").textContent="Editando o cadastro de "+r.nome+". Para trocar a foto, fotografe de novo."}
+const fname=r=>`${r.id}_${(r.nome||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\w]+/g,"_")}.jpg`;
+const csvText=l=>{const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;return[["id","registro","proprietario","endereco","lat","lon","foto",...FK].join(";"),...l.map(r=>[r.id,r.data,r.nome,r.end,r.gps?.lat,r.gps?.lon,"fotos/"+fname(r),...FK.map(k=>(r.v||{})[k])].map(q).join(";"))].join("\n")};
+$("bzip").onclick=async()=>{const l=await all(),M=$("csvmsg");if(!l.length){M.textContent="Nenhum cadastro para exportar.";return}
+let dl=null;try{dl=window.claude?await claude.use("downloads"):null}catch(e){}
+if(!dl||!window.JSZip){M.textContent="Download indisponível neste aparelho. Use Copiar CSV.";return}
+M.textContent="Gerando ZIP…";try{const z=new JSZip(),f=z.folder("fotos");z.file("cadastros.csv","\ufeff"+csvText(l));l.forEach(r=>{if(r.foto)f.file(fname(r),r.foto.split(",")[1],{base64:true})});
+const b=await z.generateAsync({type:"blob"});await dl.save({filename:`cadastros_${today()}.zip`,data:b});M.textContent="ZIP salvo."}catch(e){M.textContent=e&&e.code==="declined"?"Download cancelado.":"Não foi possível baixar o ZIP: "+((e&&(e.message||e.code))||"erro")}};
+document.getElementsByName("q01")[0].value=today();show(0);open().then(count);
+</script>
+</body>
+</html>
